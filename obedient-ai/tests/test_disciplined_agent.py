@@ -15,6 +15,7 @@ from pathlib import Path
 SCRIPTS_DIR = Path(__file__).resolve().parent.parent / "scripts"
 AGENT_LOG_SCRIPT = SCRIPTS_DIR / "agent-log.py"
 SCOPE_GUARD_SCRIPT = SCRIPTS_DIR / "scope-guard.py"
+PRE_COMMIT_SCRIPT = SCRIPTS_DIR / "pre-commit-guard.py"
 
 
 def load_module(name: str, path: Path) -> types.ModuleType:
@@ -26,6 +27,7 @@ def load_module(name: str, path: Path) -> types.ModuleType:
 
 
 scope_guard = load_module("scope_guard", SCOPE_GUARD_SCRIPT)
+pre_commit_guard = load_module("pre_commit_guard", PRE_COMMIT_SCRIPT)
 
 
 class AgentLogTests(unittest.TestCase):
@@ -200,6 +202,81 @@ class InstallerTests(unittest.TestCase):
             self.assertTrue((target / ".agents/skills/obedient-ai/SKILL.md").is_file())
             settings = json.loads((target / ".claude/settings.json").read_text(encoding="utf-8"))
             self.assertEqual(len(settings["hooks"]["PreToolUse"]), 1)
+
+    def test_install_target_sets_git_pre_commit_hook(self) -> None:
+        install_sh = Path(__file__).resolve().parent.parent.parent / "install.sh"
+        with tempfile.TemporaryDirectory() as tmp:
+            target = Path(tmp)
+            subprocess.run(["git", "init", str(target)], check=True, capture_output=True)
+            proc = subprocess.run(
+                ["bash", str(install_sh), "--target", str(target), "--with-hook"],
+                capture_output=True,
+                text=True,
+                check=False,
+            )
+            self.assertEqual(proc.returncode, 0, proc.stderr)
+            hook_file = target / ".git/hooks/pre-commit"
+            self.assertTrue(hook_file.is_file())
+            self.assertIn("pre-commit-guard.py", hook_file.read_text(encoding="utf-8"))
+
+
+class StaleLockAndPreCommitTests(unittest.TestCase):
+    def setUp(self) -> None:
+        self.tmp = tempfile.TemporaryDirectory()
+        self.repo = Path(self.tmp.name)
+
+    def tearDown(self) -> None:
+        self.tmp.cleanup()
+
+    def test_stale_lock_expires_and_force_overrides(self) -> None:
+        lock_path = self.repo / ".agents/active-lock.json"
+        lock_path.parent.mkdir(parents=True, exist_ok=True)
+        lock_path.write_text(
+            json.dumps({"ts": "2020-01-01T00:00:00Z", "agent": "claude-code", "write_scope": ["src/a.py"]}),
+            encoding="utf-8",
+        )
+        p_expired = subprocess.run(
+            [sys.executable, str(AGENT_LOG_SCRIPT), "lock", "--repo", str(self.repo), "--agent", "codex", "--files", "src/a.py"],
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+        self.assertEqual(p_expired.returncode, 0, p_expired.stderr)
+
+        # Fresh lock from codex blocks antigravity unless --force is passed.
+        p_blocked = subprocess.run(
+            [sys.executable, str(AGENT_LOG_SCRIPT), "lock", "--repo", str(self.repo), "--agent", "antigravity", "--files", "src/a.py"],
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+        self.assertEqual(p_blocked.returncode, 2)
+
+        p_forced = subprocess.run(
+            [sys.executable, str(AGENT_LOG_SCRIPT), "lock", "--repo", str(self.repo), "--agent", "antigravity", "--files", "src/a.py", "--force"],
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+        self.assertEqual(p_forced.returncode, 0, p_forced.stderr)
+
+    def test_pre_commit_blocks_secrets_and_scope_drift(self) -> None:
+        ok, _ = pre_commit_guard.check_staged(self.repo, ["src/app.py"])
+        self.assertTrue(ok)
+
+        bad_secret, msg = pre_commit_guard.check_staged(self.repo, [".env.production"])
+        self.assertFalse(bad_secret)
+        self.assertIn("PRE_COMMIT_BLOCKED", msg)
+
+        lock_path = self.repo / ".agents/active-lock.json"
+        lock_path.parent.mkdir(parents=True, exist_ok=True)
+        lock_path.write_text(
+            json.dumps({"ts": "2099-01-01T00:00:00Z", "agent": "codex", "write_scope": ["src/app.py"]}),
+            encoding="utf-8",
+        )
+        bad_drift, msg_drift = pre_commit_guard.check_staged(self.repo, ["src/rogue.py"])
+        self.assertFalse(bad_drift)
+        self.assertIn("outside active write_scope", msg_drift)
 
 
 if __name__ == "__main__":

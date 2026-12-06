@@ -98,4 +98,20 @@ if not any(
 settings_path.write_text(json.dumps(data, indent=2) + "\n", encoding="utf-8")
 print(f"Configured PreToolUse hook -> {settings_path}")
 PY
+
+  if [[ "$MODE" == "target" && -d "${ABS_TARGET}/.git" ]]; then
+    GIT_PRE_COMMIT="${ABS_TARGET}/.git/hooks/pre-commit"
+    PRE_COMMIT_MARKER="# obedient-ai pre-commit-guard"
+    if [[ ! -e "$GIT_PRE_COMMIT" ]] || grep -q "$PRE_COMMIT_MARKER" "$GIT_PRE_COMMIT"; then
+      cat > "$GIT_PRE_COMMIT" <<'HOOK'
+#!/usr/bin/env bash
+# obedient-ai pre-commit-guard
+exec python3 .agents/skills/obedient-ai/scripts/pre-commit-guard.py
+HOOK
+      chmod +x "$GIT_PRE_COMMIT"
+      echo "Configured git pre-commit hook -> $GIT_PRE_COMMIT"
+    else
+      echo "Notice: existing custom pre-commit hook left untouched at $GIT_PRE_COMMIT"
+    fi
+  fi
 fi

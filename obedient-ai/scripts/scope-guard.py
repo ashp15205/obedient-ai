@@ -10,7 +10,7 @@ import sys
 from pathlib import Path
 from typing import Any
 
-__version__ = "v0.0.1"
+__version__ = "v0.0.2"
 
 SECRET_PATTERNS = (
     re.compile(r"(^|[\\/])\.env($|\.)", re.IGNORECASE),

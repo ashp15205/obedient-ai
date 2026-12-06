@@ -5,7 +5,7 @@
 
 [![Python 3.11+](https://img.shields.io/badge/python-3.11%2B-3776AB?logo=python&logoColor=white)](https://www.python.org/)
 [![Dependencies: Zero](https://img.shields.io/badge/dependencies-zero%20(stdlib%20only)-2ea44f)](#why-obedient-ai)
-[![Tests: 6 Passing](https://img.shields.io/badge/tests-6%20passing-2ea44f)](#testing--validation)
+[![Tests: 9 Passing](https://img.shields.io/badge/tests-9%20passing-2ea44f)](#testing--validation)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 [![Multi-Agent: Shared Log](https://img.shields.io/badge/multi--agent-.agents%2Fhistory.jsonl-8957e5)](#multi-agent-continuity--handoff-protocol)
 
@@ -300,13 +300,13 @@ Measured on macOS (Python 3.11.9) across unit tests, strict static checks, a 15-
 ## Limitations
 
 - `scope-guard.py` blocks file-edit tools (`Write`/`Edit`/`MultiEdit`) and secret path tokens in shell commands, but cannot parse arbitrary shell output redirections (e.g., `echo x > outside.txt`).
-- `fcntl` file locking in `agent-log.py` is POSIX-only (Linux/macOS); Windows falls back to a no-op lock.
-- The `PreToolUse` hook only runs in Claude Code; other agents rely on the `SKILL.md` prompt contract + `agent-log.py verify-scope`.
+- `fcntl` / `msvcrt` file locking in `agent-log.py` supports POSIX (`fcntl.flock`) and Windows (`msvcrt.locking`).
+- The `PreToolUse` hook only runs in Claude Code; other agents rely on the `SKILL.md` prompt contract + `agent-log.py verify-scope` + `pre-commit-guard.py`.
 
 ## Known Gaps (Hardening Roadmap)
 
-- [ ] `pre-commit` hook to catch shell-written scope drift via `git diff`
-- [ ] Windows `fcntl` replacement via `msvcrt`
+- [x] `pre-commit` hook to catch shell-written scope drift and staged secrets (`pre-commit-guard.py`)
+- [x] Windows `fcntl` replacement via `msvcrt`
 - [ ] JSON schema validation on `.agents/history.jsonl` entries
 - [ ] Agent token/identity verification (currently honor-system `agent` ID)
 

@@ -12,9 +12,10 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import IO, Any
 
-__version__ = "v0.0.1"
+__version__ = "v0.0.2"
 
 _fcntl: Any
+_msvcrt: Any
 try:
     import fcntl
 
@@ -22,20 +23,57 @@ try:
 except ImportError:
     _fcntl = None
 
+if _fcntl is None:
+    try:
+        import msvcrt
+
+        _msvcrt = msvcrt
+    except ImportError:
+        _msvcrt = None
+else:
+    _msvcrt = None
+
 
 def _flock(fh: IO[str]) -> None:
     if _fcntl is not None:
         _fcntl.flock(fh.fileno(), _fcntl.LOCK_EX)
+    elif _msvcrt is not None:
+        try:
+            fh.seek(0)
+            _msvcrt.locking(fh.fileno(), _msvcrt.LK_LOCK, 1)
+        except OSError:
+            pass
 
 
 def _funlock(fh: IO[str]) -> None:
     if _fcntl is not None:
         _fcntl.flock(fh.fileno(), _fcntl.LOCK_UN)
+    elif _msvcrt is not None:
+        try:
+            fh.seek(0)
+            _msvcrt.locking(fh.fileno(), _msvcrt.LK_UNLCK, 1)
+        except OSError:
+            pass
 
 VALID_AGENTS = {"claude-code", "codex", "cursor", "antigravity", "gemini", "other"}
 VALID_STATUSES = {"DONE", "PARTIAL", "BLOCKED"}
+DEFAULT_LOCK_TTL_SECONDS = 1800
 LOG_REL = Path(".agents/history.jsonl")
 LOCK_REL = Path(".agents/active-lock.json")
+
+
+def is_lock_expired(lock_data: dict[str, Any], ttl_seconds: int) -> bool:
+    """Return True if lock_data timestamp is older than ttl_seconds."""
+    if ttl_seconds <= 0:
+        return False
+    raw_ts = lock_data.get("ts")
+    if not isinstance(raw_ts, str):
+        return False
+    try:
+        lock_dt = datetime.strptime(raw_ts, "%Y-%m-%dT%H:%M:%SZ").replace(tzinfo=timezone.utc)
+    except ValueError:
+        return False
+    return (datetime.now(timezone.utc) - lock_dt).total_seconds() > ttl_seconds
 
 
 def utc_now_iso() -> str:
@@ -103,6 +141,8 @@ def cmd_sync(args: argparse.Namespace) -> int:
     if lock_path.exists():
         try:
             active_lock = json.loads(lock_path.read_text(encoding="utf-8"))
+            if isinstance(active_lock, dict) and is_lock_expired(active_lock, DEFAULT_LOCK_TTL_SECONDS):
+                active_lock["expired"] = True
         except json.JSONDecodeError:
             active_lock = {"parse_error": True}
 
@@ -131,13 +171,14 @@ def cmd_lock(args: argparse.Namespace) -> int:
         owner = existing.get("agent")
         existing_files = set(existing.get("write_scope", []))
         overlap = sorted(existing_files.intersection(requested))
-        if owner and owner != args.agent and overlap:
+        expired = is_lock_expired(existing, args.ttl)
+        if owner and owner != args.agent and overlap and not args.force and not expired:
             print(
                 f"LOCK_COLLISION: agent={owner} holds lock on {overlap}",
                 file=sys.stderr,
             )
             return 2
-        if owner == args.agent:
+        if owner == args.agent and not expired:
             merged_scope = sorted(existing_files | set(requested))
 
     payload = {
@@ -257,6 +298,8 @@ def build_parser() -> argparse.ArgumentParser:
     p_lock.add_argument("--repo", default=".")
     p_lock.add_argument("--agent", required=True)
     p_lock.add_argument("--files", nargs="+", required=True)
+    p_lock.add_argument("--ttl", type=int, default=DEFAULT_LOCK_TTL_SECONDS, help="Lock expiry in seconds (0 disables).")
+    p_lock.add_argument("--force", action="store_true", help="Override an active lock from another agent.")
     p_lock.set_defaults(func=cmd_lock)
 
     p_unlock = sub.add_parser("unlock", help="Release active write-scope lock.")

@@ -16,7 +16,7 @@ You are bound by an execution contract. **Never deviate from the phase order, ou
 3. **Hard Write Scope:** You may ONLY modify/create/delete files explicitly listed in `LOCK.write_scope` (plus `.agents/history.jsonl` and `.agents/active-lock.json`). Discovering a new file that needs edits triggers an immediate `SCOPE_EXPANSION` gate.
 4. **Stop on Ambiguity:** If requirements have >1 valid interpretation or a missing critical input, `STOP` immediately, ask **one** concise question, and wait. Do not guess.
 5. **Terse Output Only:** No greetings, no apologies, no narration of tool calls, no restating the prompt.
-6. **Fast-Path Exception:** Allowed ONLY if ALL hold: single file, ≤10 lines changed, zero ambiguity, non-destructive, and no dependencies. Fast-path skips `LOCK` DAG output, but MUST still run `SYNC`, obey Global Invariants, and complete `AUDIT & LOG`.
+6. **Fast-Path Exception:** Allowed ONLY if ALL hold: single file, ≤10 lines changed, zero ambiguity, non-destructive, and no dependencies. Fast-path skips `LOCK` DAG output, `agent-log.py lock/unlock`, and `verify-scope`, but MUST still run `sync`, obey Global Invariants, check `git status --short`, and append to `.agents/history.jsonl`.
 
 ---
 
