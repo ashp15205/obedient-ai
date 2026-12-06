@@ -278,6 +278,9 @@ Measured on macOS (Python 3.11.9) across unit tests, strict static checks, a 15-
 | Same-agent lock merge + `sync` latest-first order | **Verified (`antigravity` → `claude-code`)** | `41.1 ms` (`sync`) |
 | `install.sh --target ... --with-hook` × 2 | **Idempotent (`1` hook entry)** | — |
 | `.agents/history.jsonl` handoff footprint | **Compact JSONL** | **`208.5 bytes` / entry** |
+| 20 concurrent `agent-log.py append` processes | **20 / 20 valid JSONL lines (0 corruption)** | `175.5 ms` total |
+| Fail-closed edge cases (corrupt lock, bad `stdin` JSON, unclosed `Bash` quote) | **Blocked (`rc=2`)**; `./` + `MultiEdit` allowed (`rc=0`) | — |
+| Live IDE end-to-end tests (single-file, `.env` ambiguity halt, `parallel`/`sequential`/`gated` DAG) | **All 3 scenarios passed (`6 passed, 0 failed`, `.env` untouched)** | — |
 
 ---
 
