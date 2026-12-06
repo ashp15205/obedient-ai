@@ -246,7 +246,7 @@ handoff: none
 
 ## Multi-Agent Continuity & Handoff Protocol
 
-When multiple AI tools work on the same codebase, `.agents/history.jsonl` acts as an append-only, chronological ledger using `fcntl.flock` atomic appends.
+The `[AUDIT]` block is printed in chat for immediate review, while the full audit record is **persisted to disk** in `.agents/history.jsonl` (using atomic `fcntl.flock` / `msvcrt.locking` appends). Unlike chat-only summaries, this append-only chronological ledger survives across new chats, different AI tools, and git commits—so the next agent always picks up from ground truth.
 
 ### Log Entry Schema (`.agents/history.jsonl`)
 
