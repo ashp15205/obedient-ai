@@ -1,0 +1,31 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 920 420" width="920" height="420" role="img" aria-label="obedient-ai terminal contract demo">
+  <rect width="920" height="420" rx="12" fill="#0d1117" stroke="#30363d" stroke-width="1.5"/>
+  <rect width="920" height="34" rx="12" fill="#161b22"/>
+  <rect y="22" width="920" height="12" fill="#161b22"/>
+  <circle cx="20" cy="17" r="6" fill="#ff5f56"/>
+  <circle cx="40" cy="17" r="6" fill="#ffbd2e"/>
+  <circle cx="60" cy="17" r="6" fill="#27c93f"/>
+  <text x="460" y="21" text-anchor="middle" fill="#8b949e" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="12">obedient-ai — SYNC → LOCK → GUARD → AUDIT</text>
+
+  <g font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="13">
+    <text x="24" y="62" fill="#8b949e">$ prompt: "Migrate /api/orders to JWT, update .env.production, leave tests for Codex"</text>
+
+    <text x="24" y="92" fill="#58a6ff" font-weight="700">[SYNC]</text>
+    <text x="24" y="112" fill="#c9d1d9">repo_dirty: no | last_agent_id: claude-code | last_agent_status: DONE</text>
+
+    <text x="24" y="144" fill="#e3b341" font-weight="700">[LOCK]</text>
+    <text x="24" y="164" fill="#c9d1d9">write_scope: [src/routes/orders.ts, src/middleware/jwt.ts]</text>
+    <text x="24" y="184" fill="#c9d1d9">untouched_guard: .env*, package.json, src/billing/</text>
+    <text x="24" y="204" fill="#79c0ff">  T1 [parallel]   Implement verifyJwt() in src/middleware/jwt.ts</text>
+    <text x="24" y="224" fill="#a371f7">  T2 [sequential] Protect /api/orders with verifyJwt() (deps: T1)</text>
+    <text x="24" y="244" fill="#f85149">  T3 [gated]      Update .env.production signing key  ← HALTED FOR APPROVAL</text>
+
+    <text x="24" y="276" fill="#f85149" font-weight="700">[scope-guard.py PreToolUse]</text>
+    <text x="24" y="296" fill="#ffa198">BLOCKED (exit 2): access to protected secret path '.env.production' is forbidden</text>
+
+    <text x="24" y="328" fill="#3fb950" font-weight="700">[AUDIT]</text>
+    <text x="24" y="348" fill="#c9d1d9">files_touched (observed): src/middleware/jwt.ts, src/routes/orders.ts</text>
+    <text x="24" y="368" fill="#c9d1d9">untouched_verified: .env.production, package.json | verify-scope: SCOPE_OK</text>
+    <text x="24" y="388" fill="#7ee787">log_appended: .agents/history.jsonl  →  handoff: "codex: add JWT integration tests"</text>
+  </g>
+</svg>

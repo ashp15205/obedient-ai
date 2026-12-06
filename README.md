@@ -1,15 +1,29 @@
-# obedient-ai
+<p align="center">
+  <img src="assets/banner.svg" alt="obedient-ai — 5-phase execution contract for AI coding agents" width="100%" />
+</p>
 
-> **AI agents that do exactly what they're told. Nothing more.**
-> A strict 5-phase execution contract, `PreToolUse` scope/secret guard, and cross-agent audit log for coding agents.
+<p align="center">
+  <strong>AI agents that do exactly what they're told. Nothing more.</strong><br/>
+  Strict 5-phase execution contract, <code>PreToolUse</code> scope &amp; secret guard, and cross-agent audit log for Claude Code, Codex, Cursor, and Windsurf.
+</p>
 
-[![Python 3.11+](https://img.shields.io/badge/python-3.11%2B-3776AB?logo=python&logoColor=white)](https://www.python.org/)
-[![Dependencies: Zero](https://img.shields.io/badge/dependencies-zero%20(stdlib%20only)-2ea44f)](#why-obedient-ai)
-[![Tests: 9 Passing](https://img.shields.io/badge/tests-9%20passing-2ea44f)](#testing--validation)
-[![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
-[![Multi-Agent: Shared Log](https://img.shields.io/badge/multi--agent-.agents%2Fhistory.jsonl-8957e5)](#multi-agent-continuity--handoff-protocol)
+<p align="center">
+  <a href="https://www.python.org/"><img src="https://img.shields.io/badge/python-3.11%2B-3776AB?logo=python&logoColor=white" alt="Python 3.11+" /></a>
+  <a href="#why-obedient-ai"><img src="https://img.shields.io/badge/dependencies-zero%20(stdlib%20only)-2ea44f" alt="Zero Dependencies" /></a>
+  <a href="#testing--validation"><img src="https://img.shields.io/badge/tests-9%20passing-2ea44f" alt="Tests Passing" /></a>
+  <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-blue.svg" alt="MIT License" /></a>
+  <a href="#multi-agent-continuity--handoff-protocol"><img src="https://img.shields.io/badge/multi--agent-.agents%2Fhistory.jsonl-8957e5" alt="Multi-Agent Log" /></a>
+</p>
 
-[Quick Start](#quick-start) · [Before / After](#before--after) · [Works With](#works-with) · [5-Phase Contract](#the-5-phase-execution-contract) · [Multi-Agent Handoff](#multi-agent-continuity--handoff-protocol) · [Hard Enforcement](#hard-enforcement-pretooluse-hook) · [Benchmarks](#observed-benchmark--adversarial-test-results)
+<p align="center">
+  <a href="#quick-start">Quick Start</a> ·
+  <a href="#before--after">Before / After</a> ·
+  <a href="#works-with">Works With</a> ·
+  <a href="#the-5-phase-execution-contract">5-Phase Contract</a> ·
+  <a href="#multi-agent-continuity--handoff-protocol">Multi-Agent Handoff</a> ·
+  <a href="#hard-enforcement-pretooluse-hook">Hard Enforcement</a> ·
+  <a href="#observed-benchmark--adversarial-test-results">Benchmarks</a>
+</p>
 
 ---
 
@@ -23,6 +37,10 @@
 | Reads `.env.production` into LLM context (secret leak) | Blocks `.env.production` at the tool layer (`exit 2` via `scope-guard.py`) and halts on the gated key change |
 | Silently modifies `package.json` or unrelated auth modules | Rejects out-of-scope edits (`[STOP: SCOPE_EXPANSION]`) + verifies `git status` via `verify-scope` |
 | Burns tokens on prose; Codex starts blind on handoff | Emits terse `[AUDIT]` + appends 1 JSONL handoff line (`~208 B`) to `.agents/history.jsonl` for Codex |
+
+<p align="center">
+  <img src="assets/demo.svg" alt="obedient-ai terminal workflow showing SYNC, LOCK, PreToolUse secret block, and AUDIT" width="100%" />
+</p>
 
 ---
 
@@ -133,6 +151,9 @@ flowchart LR
 
 ### Phase Breakdown & Output Schemas
 
+<details>
+<summary><strong>Click to expand exact output schemas (<code>[SYNC]</code>, <code>[STOP: AMBIGUITY]</code>, <code>[LOCK]</code>, <code>[STOP: SCOPE_EXPANSION]</code>, <code>[AUDIT]</code>)</strong></summary>
+
 #### Phase 0: `SYNC` (Multi-Agent Memory)
 Reads the last 5 lines of `.agents/history.jsonl` in reverse chronological order (newest first), checks `.agents/active-lock.json` for colliding locks held by other agents, and checks `git status --short`.
 
@@ -202,6 +223,8 @@ verification: pytest tests/test_auth.py -> 12 passed
 log_appended: .agents/history.jsonl
 handoff: none
 ```
+
+</details>
 
 ---
 
