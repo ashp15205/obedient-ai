@@ -5,17 +5,18 @@ from __future__ import annotations
 
 import json
 import re
+import shlex
 import sys
 from pathlib import Path
 
 SECRET_PATTERNS = (
     re.compile(r"(^|[\\/])\.env($|\.)", re.IGNORECASE),
     re.compile(r"\.(pem|key|p12|pfx)$", re.IGNORECASE),
-    re.compile(r"(^|[\\/]).*(credentials|secret).*", re.IGNORECASE),
+    re.compile(r"(^|[\\/])\.?(credentials|secrets?)([._\\/]|$)", re.IGNORECASE),
     re.compile(r"(^|[\\/])\.ssh([\\/]|$)", re.IGNORECASE),
 )
 
-WRITE_TOOLS = {"Write", "Edit", "MultiEdit", "write_file", "edit_file"}
+WRITE_TOOLS = {"Write", "Edit", "MultiEdit", "write_file", "edit_file", "create_file"}
 READ_TOOLS = {"Read", "read_file", "Grep", "Glob"}
 SHELL_TOOLS = {"Bash", "run_command"}
 ALWAYS_ALLOWED_WRITES = {".agents/history.jsonl", ".agents/active-lock.json"}
@@ -57,7 +58,11 @@ def check_payload(payload: dict) -> tuple[bool, str]:
 
     if tool_name in SHELL_TOOLS:
         cmd = tool_input.get("command") or tool_input.get("CommandLine") or ""
-        for token in re.split(r"\s+", cmd):
+        try:
+            tokens = shlex.split(cmd)
+        except ValueError:
+            tokens = re.split(r"\s+", cmd)
+        for token in tokens:
             if token and is_secret_path(token):
                 return False, f"BLOCKED: shell command references protected secret path '{token}'"
         return True, ""

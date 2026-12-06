@@ -4,13 +4,27 @@
 from __future__ import annotations
 
 import argparse
-import fcntl
 import json
 import os
 import subprocess
 import sys
 from datetime import datetime, timezone
 from pathlib import Path
+
+try:
+    import fcntl
+
+    def _flock(fh) -> None:
+        fcntl.flock(fh.fileno(), fcntl.LOCK_EX)
+
+    def _funlock(fh) -> None:
+        fcntl.flock(fh.fileno(), fcntl.LOCK_UN)
+except ImportError:
+    def _flock(fh) -> None:
+        return None
+
+    def _funlock(fh) -> None:
+        return None
 
 VALID_AGENTS = {"claude-code", "codex", "cursor", "antigravity", "gemini", "other"}
 VALID_STATUSES = {"DONE", "PARTIAL", "BLOCKED"}
@@ -71,7 +85,7 @@ def cmd_sync(args: argparse.Namespace) -> int:
     is_git, branch, sha, status_lines = git_metadata(repo)
 
     entries: list[dict] = []
-    if log_path.exists():
+    if log_path.exists() and args.limit > 0:
         raw_lines = [ln for ln in log_path.read_text(encoding="utf-8").splitlines() if ln.strip()]
         for ln in reversed(raw_lines[-args.limit:]):
             try:
@@ -102,6 +116,7 @@ def cmd_lock(args: argparse.Namespace) -> int:
     lock_path.parent.mkdir(parents=True, exist_ok=True)
     requested = [normalize_rel(repo, f) for f in args.files]
 
+    merged_scope = requested
     if lock_path.exists():
         try:
             existing = json.loads(lock_path.read_text(encoding="utf-8"))
@@ -116,11 +131,13 @@ def cmd_lock(args: argparse.Namespace) -> int:
                 file=sys.stderr,
             )
             return 2
+        if owner == args.agent:
+            merged_scope = sorted(existing_files | set(requested))
 
     payload = {
         "ts": utc_now_iso(),
         "agent": args.agent,
-        "write_scope": requested,
+        "write_scope": merged_scope,
     }
     tmp_path = lock_path.with_suffix(".tmp")
     tmp_path.write_text(json.dumps(payload, indent=2) + "\n", encoding="utf-8")
@@ -172,13 +189,13 @@ def cmd_append(args: argparse.Namespace) -> int:
     line = json.dumps(record, separators=(",", ":")) + "\n"
 
     with log_path.open("a", encoding="utf-8") as fh:
-        fcntl.flock(fh.fileno(), fcntl.LOCK_EX)
+        _flock(fh)
         try:
             fh.write(line)
             fh.flush()
             os.fsync(fh.fileno())
         finally:
-            fcntl.flock(fh.fileno(), fcntl.LOCK_UN)
+            _funlock(fh)
 
     # Release matching agent's active lock automatically on audit completion.
     lock_path = repo / LOCK_REL

@@ -80,6 +80,12 @@ class AgentLogTests(unittest.TestCase):
         l1 = self.run_cli("lock", "--repo", str(self.repo), "--agent", "claude-code", "--files", "src/app.py")
         self.assertEqual(l1.returncode, 0, l1.stderr)
 
+        # Same agent re-locking another file merges write_scope rather than overwriting.
+        l1_expand = self.run_cli("lock", "--repo", str(self.repo), "--agent", "claude-code", "--files", "src/util.py")
+        self.assertEqual(l1_expand.returncode, 0, l1_expand.stderr)
+        lock_data = json.loads((self.repo / ".agents/active-lock.json").read_text(encoding="utf-8"))
+        self.assertEqual(lock_data["write_scope"], ["src/app.py", "src/util.py"])
+
         l2 = self.run_cli("lock", "--repo", str(self.repo), "--agent", "codex", "--files", "src/app.py")
         self.assertEqual(l2.returncode, 2)
         self.assertIn("LOCK_COLLISION", l2.stderr)
@@ -136,10 +142,17 @@ class ScopeGuardTests(unittest.TestCase):
 
         allowed_cmd, _ = scope_guard.check_payload({
             "tool_name": "Bash",
-            "tool_input": {"command": "cat certs/prod.pem"},
+            "tool_input": {"command": 'cat "certs/my prod.pem"'},
             "cwd": str(self.repo),
         })
         self.assertFalse(allowed_cmd)
+
+        allowed_src, _ = scope_guard.check_payload({
+            "tool_name": "Read",
+            "tool_input": {"file_path": str(self.repo / "src/user_secrets_manager.py")},
+            "cwd": str(self.repo),
+        })
+        self.assertTrue(allowed_src)
 
     def test_enforces_active_lock_write_scope(self) -> None:
         lock_path = self.repo / ".agents/active-lock.json"

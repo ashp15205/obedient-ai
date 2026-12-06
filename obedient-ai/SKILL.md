@@ -30,7 +30,9 @@ Emit:
 ```text
 [SYNC]
 repo_dirty: <yes|no|no-git> (<count> files)
-last_agent: <agent_id | none> | <timestamp | -> | <status | ->
+last_agent_id: <agent | none>
+last_agent_ts: <timestamp | ->
+last_agent_status: <DONE | PARTIAL | BLOCKED | ->
 active_handoff: <1-line summary from last entry or "none">
 ```
 

@@ -112,7 +112,9 @@ Reads the last 5 lines of `.agents/history.jsonl` in reverse chronological order
 ```text
 [SYNC]
 repo_dirty: no (0 files)
-last_agent: claude-code | 2026-12-06T07:30:36Z | DONE
+last_agent_id: claude-code
+last_agent_ts: 2026-12-06T07:30:36Z
+last_agent_status: DONE
 active_handoff: Run integration tests after auth refactor
 ```
 
