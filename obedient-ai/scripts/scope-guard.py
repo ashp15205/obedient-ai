@@ -10,6 +10,8 @@ import sys
 from pathlib import Path
 from typing import Any
 
+__version__ = "v0.0.1"
+
 SECRET_PATTERNS = (
     re.compile(r"(^|[\\/])\.env($|\.)", re.IGNORECASE),
     re.compile(r"\.(pem|key|p12|pfx)$", re.IGNORECASE),

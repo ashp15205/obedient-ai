@@ -38,11 +38,25 @@ AI coding agents are powerful until they go rogue—editing unrequested files, r
 | **Claude Code** | Yes | Yes | Yes (`PreToolUse` hook) | Full cognitive + tool-layer enforcement via `.claude/settings.json` |
 | **OpenAI Codex CLI** | Yes | Yes | Optional (CLI check) | Reads `SKILL.md` and shares `.agents/history.jsonl` + active locks |
 | **Cursor / Windsurf** | Yes | Yes | — | Drop into `.agents/skills/` or rules; run `agent-log.py` in terminal |
-| **Antigravity / Gemini CLI** | Yes | Yes | — | Native `SKILL.md` + `verify-scope` audit workflow |
+| **Antigravity[^1] / Gemini CLI** | Yes | Yes | — | Native `SKILL.md` + `verify-scope` audit workflow |
+
+[^1]: Google Antigravity agentic coding IDE.
 
 ---
 
+## Installation Requirements
+
+- **Python 3.11+** (zero external packages)
+- **Bash** (POSIX-compatible, for `install.sh`)
+- **git** (optional, recommended for `verify-scope` and branch/commit metadata)
+
 ## Quick Start
+
+Verify your Python version first:
+
+```bash
+python3 --version  # must be 3.11+
+```
 
 ### 1. Install into a Specific Repository (Recommended)
 
@@ -248,3 +262,23 @@ Covered in [`obedient-ai/tests/test_disciplined_agent.py`](obedient-ai/tests/tes
 4. `test_blocks_secret_read_and_bash` — Verifies `PreToolUse` blocking on `.env.local` reads and `*.pem` shell references.
 5. `test_enforces_active_lock_write_scope` — Verifies active-lock enforcement allowing locked paths + `.agents/history.jsonl` while blocking unscheduled files.
 6. `test_install_target_with_hook_is_idempotent` — Verifies `install.sh --target ... --with-hook` installs cleanly and doesn't duplicate hook entries on re-run.
+
+---
+
+## Limitations
+
+- `scope-guard.py` blocks file-edit tools (`Write`/`Edit`/`MultiEdit`) and secret path tokens in shell commands, but cannot parse arbitrary shell output redirections (e.g., `echo x > outside.txt`).
+- `fcntl` file locking in `agent-log.py` is POSIX-only (Linux/macOS); Windows falls back to a no-op lock.
+- The `PreToolUse` hook only runs in Claude Code; other agents rely on the `SKILL.md` prompt contract + `agent-log.py verify-scope`.
+
+## Known Gaps (Hardening Roadmap)
+
+- [ ] `pre-commit` hook to catch shell-written scope drift via `git diff`
+- [ ] Windows `fcntl` replacement via `msvcrt`
+- [ ] JSON schema validation on `.agents/history.jsonl` entries
+- [ ] Agent token/identity verification (currently honor-system `agent` ID)
+
+## FAQ
+
+**Why not just use a system prompt?**
+A system prompt is a suggestion. `obedient-ai` is a contract—the output schema makes deviation structurally visible, the `PreToolUse` hook makes it structurally impossible for covered tools, and the audit log makes it verifiable after the fact.

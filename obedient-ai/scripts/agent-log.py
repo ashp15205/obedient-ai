@@ -12,6 +12,8 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import IO, Any
 
+__version__ = "v0.0.1"
+
 _fcntl: Any
 try:
     import fcntl
