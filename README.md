@@ -69,9 +69,8 @@
 | **Claude Code** | Yes | Yes | Yes (`PreToolUse` hook) | Full cognitive + tool-layer enforcement via `.claude/settings.json` |
 | **OpenAI Codex CLI** | Yes | Yes | Optional (CLI check) | Reads `SKILL.md` and shares `.agents/history.jsonl` + active locks |
 | **Cursor / Windsurf** | Yes | Yes | — | Drop into `.agents/skills/` or rules; run `agent-log.py` in terminal |
-| **Antigravity[^1] / Gemini CLI** | Yes | Yes | — | Native `SKILL.md` + `verify-scope` audit workflow |
+| **Antigravity / Gemini CLI** | Yes | Yes | — | Native `SKILL.md` + `verify-scope` audit workflow |
 
-[^1]: Google Antigravity agentic coding IDE.
 
 ---
 
