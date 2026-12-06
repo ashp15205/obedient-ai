@@ -1,6 +1,6 @@
 # obedient-ai
 
-> **Don't ask AI agents to behave—make deviation structurally visible and tool-blocked.**
+> **AI agents that do exactly what they're told. Nothing more.**
 > A strict 5-phase execution contract, `PreToolUse` scope/secret guard, and cross-agent audit log for coding agents.
 
 [![Python 3.11+](https://img.shields.io/badge/python-3.11%2B-3776AB?logo=python&logoColor=white)](https://www.python.org/)
