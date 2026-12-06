@@ -219,6 +219,18 @@ class InstallerTests(unittest.TestCase):
             self.assertTrue(hook_file.is_file())
             self.assertIn("pre-commit-guard.py", hook_file.read_text(encoding="utf-8"))
 
+            un = subprocess.run(
+                ["bash", str(install_sh), "--target", str(target), "--uninstall"],
+                capture_output=True,
+                text=True,
+                check=False,
+            )
+            self.assertEqual(un.returncode, 0, un.stderr)
+            self.assertFalse((target / ".agents/skills/obedient-ai").exists())
+            self.assertFalse(hook_file.exists())
+            settings_after = json.loads((target / ".claude/settings.json").read_text(encoding="utf-8"))
+            self.assertNotIn("hooks", settings_after)
+
 
 class StaleLockAndPreCommitTests(unittest.TestCase):
     def setUp(self) -> None:

@@ -115,6 +115,23 @@ Installs into `~/.claude/skills/obedient-ai` and wires `~/.claude/settings.json`
 
 `install.sh` is idempotent—re-running it updates the skill files without duplicating the hook entry in `settings.json`.
 
+### 4. Uninstall / Remove `SKILL.md` & Hooks
+
+Remove `obedient-ai` cleanly (deletes the skill folder, removes only the `obedient-ai` `PreToolUse` entry from `settings.json`, and removes `.git/hooks/pre-commit` if managed by `obedient-ai`):
+
+```bash
+# From a specific repository
+./install.sh --target /path/to/your/project --uninstall
+
+# Or from global Claude Code (~/.claude/skills/obedient-ai)
+./install.sh --global --uninstall
+```
+
+Or manually:
+```bash
+rm -rf .agents/skills/obedient-ai   # or ~/.claude/skills/obedient-ai
+```
+
 ---
 
 ## Repository Anatomy

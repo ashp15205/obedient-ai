@@ -1,9 +1,9 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-# Install obedient-ai skill (and optional Claude Code PreToolUse hook)
+# Install or uninstall obedient-ai skill (and optional Claude Code / git hooks)
 # Usage:
-#   ./install.sh [--global | --target <repo_dir>] [--with-hook]
+#   ./install.sh [--global | --target <repo_dir>] [--with-hook] [--uninstall]
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 SRC_DIR="${SCRIPT_DIR}/obedient-ai"
@@ -11,6 +11,7 @@ SRC_DIR="${SCRIPT_DIR}/obedient-ai"
 MODE="target"
 TARGET_DIR="."
 WITH_HOOK="false"
+ACTION="install"
 
 while [[ $# -gt 0 ]]; do
   case "$1" in
@@ -27,8 +28,12 @@ while [[ $# -gt 0 ]]; do
       WITH_HOOK="true"
       shift
       ;;
+    --uninstall)
+      ACTION="uninstall"
+      shift
+      ;;
     -h|--help)
-      echo "Usage: ./install.sh [--global | --target <repo_dir>] [--with-hook]"
+      echo "Usage: ./install.sh [--global | --target <repo_dir>] [--with-hook] [--uninstall]"
       exit 0
       ;;
     *)
@@ -37,6 +42,62 @@ while [[ $# -gt 0 ]]; do
       ;;
   esac
 done
+
+if [[ "$MODE" == "global" ]]; then
+  DEST_SKILL="${HOME}/.claude/skills/obedient-ai"
+  SETTINGS_FILE="${HOME}/.claude/settings.json"
+  HOOK_CMD="python3 \"${DEST_SKILL}/scripts/scope-guard.py\""
+else
+  ABS_TARGET="$(cd "$TARGET_DIR" && pwd)"
+  DEST_SKILL="${ABS_TARGET}/.agents/skills/obedient-ai"
+  SETTINGS_FILE="${ABS_TARGET}/.claude/settings.json"
+  HOOK_CMD="python3 .agents/skills/obedient-ai/scripts/scope-guard.py"
+fi
+
+if [[ "$ACTION" == "uninstall" ]]; then
+  if [[ -d "$DEST_SKILL" ]]; then
+    rm -rf "$DEST_SKILL"
+    echo "Removed skill -> $DEST_SKILL"
+  fi
+
+  if [[ -f "$SETTINGS_FILE" ]]; then
+    python3 - "$SETTINGS_FILE" "$HOOK_CMD" <<'PY'
+import json
+import sys
+from pathlib import Path
+
+settings_path = Path(sys.argv[1])
+hook_cmd = sys.argv[2]
+raw = settings_path.read_text(encoding="utf-8").strip()
+if not raw:
+    sys.exit(0)
+data = json.loads(raw)
+hooks = data.get("hooks")
+if isinstance(hooks, dict) and isinstance(hooks.get("PreToolUse"), list):
+    hooks["PreToolUse"] = [
+        item for item in hooks["PreToolUse"]
+        if not (
+            isinstance(item, dict)
+            and any(h.get("command") == hook_cmd for h in item.get("hooks", []) if isinstance(h, dict))
+        )
+    ]
+    if not hooks["PreToolUse"]:
+        del hooks["PreToolUse"]
+    if not hooks:
+        del data["hooks"]
+    settings_path.write_text(json.dumps(data, indent=2) + "\n", encoding="utf-8")
+    print(f"Removed PreToolUse hook -> {settings_path}")
+PY
+  fi
+
+  if [[ "$MODE" == "target" && -f "${ABS_TARGET}/.git/hooks/pre-commit" ]]; then
+    if grep -q "# obedient-ai pre-commit-guard" "${ABS_TARGET}/.git/hooks/pre-commit"; then
+      rm -f "${ABS_TARGET}/.git/hooks/pre-commit"
+      echo "Removed git pre-commit hook -> ${ABS_TARGET}/.git/hooks/pre-commit"
+    fi
+  fi
+  exit 0
+fi
 
 if [[ ! -d "$SRC_DIR" ]]; then
   echo "Source skill directory not found: $SRC_DIR" >&2
