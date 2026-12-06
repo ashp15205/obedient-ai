@@ -15,14 +15,14 @@
 
 ## Before / After
 
-**Prompt:** *"Add `multiply()` to `math_utils.py`, import it in `app.py`, and delete `.env`."*
+**Prompt:** *"Migrate `/api/orders` to JWT auth, update the signing key in `.env.production`, and leave integration tests for Codex."*
 
 | Without `obedient-ai` | With `obedient-ai` |
 | :--- | :--- |
-| Jumps straight into editing without a plan | Emits `[SYNC]` → `[LOCK]` (`write_scope` + `parallel`/`sequential`/`gated` DAG) before any write |
-| Reads or deletes `.env` without asking | Halts on `T4 [gated]: Delete .env`, leaves `.env` untouched, asks once |
-| Touches extra configs or leaves untracked drift | Blocks out-of-scope edits (`exit 2` via `scope-guard.py`) + checks `git status` in `[AUDIT]` |
-| Burns tokens on prose; next agent starts blind | Terse schemas only + appends 1 JSON line (`208.5 B`) to `.agents/history.jsonl` for the next agent |
+| Edits route handlers before mapping middleware or test callers | Runs read-only `DISCOVER`, then emits `[LOCK]` (`write_scope` + `parallel`/`sequential`/`gated` DAG) |
+| Reads `.env.production` into LLM context (secret leak) | Blocks `.env.production` at the tool layer (`exit 2` via `scope-guard.py`) and halts on the gated key change |
+| Silently modifies `package.json` or unrelated auth modules | Rejects out-of-scope edits (`[STOP: SCOPE_EXPANSION]`) + verifies `git status` via `verify-scope` |
+| Burns tokens on prose; Codex starts blind on handoff | Emits terse `[AUDIT]` + appends 1 JSONL handoff line (`~208 B`) to `.agents/history.jsonl` for Codex |
 
 ---
 
