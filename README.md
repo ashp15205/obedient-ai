@@ -3,7 +3,8 @@
 </p>
 
 <p align="center">
-  <strong>AI agents that do exactly what they're told. Nothing more.</strong><br/>
+  <strong>Make your AI agent behave like an obedient child.</strong><br/>
+  <em>AI agents that do exactly what they're told. Nothing more.</em><br/>
   Strict 5-phase execution contract, <code>PreToolUse</code> scope &amp; secret guard, and cross-agent audit log for Claude Code, Codex, Cursor, and Windsurf.
 </p>
 
