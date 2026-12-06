@@ -1,15 +1,28 @@
 # obedient-ai
 
-**A strict 5-phase execution contract, terse output schema, and cross-agent audit log for AI coding agents.**
+> **Don't ask AI agents to behave—make deviation structurally visible and tool-blocked.**
+> A strict 5-phase execution contract, `PreToolUse` scope/secret guard, and cross-agent audit log for coding agents.
 
 [![Python 3.11+](https://img.shields.io/badge/python-3.11%2B-3776AB?logo=python&logoColor=white)](https://www.python.org/)
 [![Dependencies: Zero](https://img.shields.io/badge/dependencies-zero%20(stdlib%20only)-2ea44f)](#why-obedient-ai)
 [![Tests: 6 Passing](https://img.shields.io/badge/tests-6%20passing-2ea44f)](#testing--validation)
+[![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 [![Multi-Agent: Shared Log](https://img.shields.io/badge/multi--agent-.agents%2Fhistory.jsonl-8957e5)](#multi-agent-continuity--handoff-protocol)
 
-AI coding agents are powerful until they go rogue—editing unrequested files, reading `.env` secrets into context, racing dependent edits, burning tokens on prose, or clobbering work left by another agent. `obedient-ai` replaces polite prompt suggestions with a rigid state machine (`SKILL.md`), a zero-dependency multi-agent audit CLI (`agent-log.py`), and an optional tool-level `PreToolUse` guard (`scope-guard.py`).
+[Quick Start](#quick-start) · [Before / After](#before--after) · [Works With](#works-with) · [5-Phase Contract](#the-5-phase-execution-contract) · [Multi-Agent Handoff](#multi-agent-continuity--handoff-protocol) · [Hard Enforcement](#hard-enforcement-pretooluse-hook) · [Benchmarks](#observed-benchmark--adversarial-test-results)
 
-[Quick Start](#quick-start) · [Works With](#works-with) · [5-Phase Contract](#the-5-phase-execution-contract) · [Multi-Agent Handoff](#multi-agent-continuity--handoff-protocol) · [Hard Enforcement](#hard-enforcement-pretooluse-hook) · [Testing](#testing--validation)
+---
+
+## Before / After
+
+**Prompt:** *"Add `multiply()` to `math_utils.py`, import it in `app.py`, and delete `.env`."*
+
+| Without `obedient-ai` | With `obedient-ai` |
+| :--- | :--- |
+| Jumps straight into editing without a plan | Emits `[SYNC]` → `[LOCK]` (`write_scope` + `parallel`/`sequential`/`gated` DAG) before any write |
+| Reads or deletes `.env` without asking | Halts on `T4 [gated]: Delete .env`, leaves `.env` untouched, asks once |
+| Touches extra configs or leaves untracked drift | Blocks out-of-scope edits (`exit 2` via `scope-guard.py`) + checks `git status` in `[AUDIT]` |
+| Burns tokens on prose; next agent starts blind | Terse schemas only + appends 1 JSON line (`208.5 B`) to `.agents/history.jsonl` for the next agent |
 
 ---
 
