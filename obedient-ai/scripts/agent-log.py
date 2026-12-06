@@ -32,7 +32,7 @@ def run_git(repo: Path, args: list[str]) -> tuple[int, str]:
             text=True,
             check=False,
         )
-        return proc.returncode, proc.stdout.strip()
+        return proc.returncode, proc.stdout.rstrip("\r\n")
     except FileNotFoundError:
         return 1, ""
 

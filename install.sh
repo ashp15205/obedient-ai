@@ -1,12 +1,12 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-# Install disciplined-agent skill (and optional Claude Code PreToolUse hook)
+# Install obedient-ai skill (and optional Claude Code PreToolUse hook)
 # Usage:
 #   ./install.sh [--global | --target <repo_dir>] [--with-hook]
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-SRC_DIR="${SCRIPT_DIR}/disciplined-agent"
+SRC_DIR="${SCRIPT_DIR}/obedient-ai"
 
 MODE="target"
 TARGET_DIR="."
@@ -44,10 +44,10 @@ if [[ ! -d "$SRC_DIR" ]]; then
 fi
 
 if [[ "$MODE" == "global" ]]; then
-  DEST_SKILL="${HOME}/.claude/skills/disciplined-agent"
+  DEST_SKILL="${HOME}/.claude/skills/obedient-ai"
 else
   ABS_TARGET="$(cd "$TARGET_DIR" && pwd)"
-  DEST_SKILL="${ABS_TARGET}/.agents/skills/disciplined-agent"
+  DEST_SKILL="${ABS_TARGET}/.agents/skills/obedient-ai"
 fi
 
 mkdir -p "$(dirname "$DEST_SKILL")"
@@ -62,7 +62,7 @@ if [[ "$WITH_HOOK" == "true" ]]; then
     HOOK_CMD="python3 \"${DEST_SKILL}/scripts/scope-guard.py\""
   else
     SETTINGS_FILE="${ABS_TARGET}/.claude/settings.json"
-    HOOK_CMD="python3 .agents/skills/disciplined-agent/scripts/scope-guard.py"
+    HOOK_CMD="python3 .agents/skills/obedient-ai/scripts/scope-guard.py"
   fi
 
   mkdir -p "$(dirname "$SETTINGS_FILE")"

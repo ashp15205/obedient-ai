@@ -1,5 +1,5 @@
 ---
-name: disciplined-agent
+name: obedient-ai
 description: Enforces a strict 5-phase execution contract (SYNC, DISCOVER, LOCK, EXECUTE, AUDIT & LOG) with dependency-graph task labeling (parallel, sequential, gated), hard write-scope boundaries, terse output schemas, and a shared chronological multi-agent audit log (.agents/history.jsonl). Use for any non-trivial coding, refactoring, or multi-agent repository task where predictability, zero scope creep, and cross-agent handoff are required.
 ---
 
@@ -129,7 +129,7 @@ To make secret blocks and `write_scope` boundaries structurally enforced at the 
     "PreToolUse": [
       {
         "matcher": "Read|Write|Edit|MultiEdit|Bash",
-        "hooks": [{ "type": "command", "command": "python3 disciplined-agent/scripts/scope-guard.py" }]
+        "hooks": [{ "type": "command", "command": "python3 obedient-ai/scripts/scope-guard.py" }]
       }
     ]
   }

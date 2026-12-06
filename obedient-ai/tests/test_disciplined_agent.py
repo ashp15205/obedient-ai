@@ -99,12 +99,20 @@ class AgentLogTests(unittest.TestCase):
 
     def test_verify_scope_git_repo(self) -> None:
         subprocess.run(["git", "init", str(self.repo)], check=True, capture_output=True)
+        subprocess.run(["git", "-C", str(self.repo), "config", "user.name", "test"], check=True, capture_output=True)
+        subprocess.run(["git", "-C", str(self.repo), "config", "user.email", "test@example.com"], check=True, capture_output=True)
+        (self.repo / "tracked.txt").write_text("v1\n", encoding="utf-8")
+        subprocess.run(["git", "-C", str(self.repo), "add", "tracked.txt"], check=True, capture_output=True)
+        subprocess.run(["git", "-C", str(self.repo), "commit", "-m", "init"], check=True, capture_output=True)
+
+        # Modified tracked file has leading space in `git status --short` (" M tracked.txt")
+        (self.repo / "tracked.txt").write_text("v2\n", encoding="utf-8")
         (self.repo / "allowed.txt").write_text("ok\n", encoding="utf-8")
-        ok = self.run_cli("verify-scope", "--repo", str(self.repo), "--scope", "allowed.txt")
+        ok = self.run_cli("verify-scope", "--repo", str(self.repo), "--scope", "tracked.txt", "allowed.txt")
         self.assertEqual(ok.returncode, 0, ok.stderr)
 
         (self.repo / "rogue.txt").write_text("oops\n", encoding="utf-8")
-        bad = self.run_cli("verify-scope", "--repo", str(self.repo), "--scope", "allowed.txt")
+        bad = self.run_cli("verify-scope", "--repo", str(self.repo), "--scope", "tracked.txt", "allowed.txt")
         self.assertEqual(bad.returncode, 2)
         self.assertIn("rogue.txt", bad.stderr)
 
@@ -175,7 +183,7 @@ class InstallerTests(unittest.TestCase):
                 )
                 self.assertEqual(proc.returncode, 0, proc.stderr)
 
-            self.assertTrue((target / ".agents/skills/disciplined-agent/SKILL.md").is_file())
+            self.assertTrue((target / ".agents/skills/obedient-ai/SKILL.md").is_file())
             settings = json.loads((target / ".claude/settings.json").read_text(encoding="utf-8"))
             self.assertEqual(len(settings["hooks"]["PreToolUse"]), 1)
 

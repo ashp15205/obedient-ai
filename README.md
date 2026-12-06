@@ -1,90 +1,248 @@
-# disciplined-agent
+# obedient-ai
 
-A strict 5-phase execution contract, terse output schema, and cross-agent audit log (`SKILL.md` + zero-dependency Python helpers) that stops AI coding agents from going rogue, leaking secrets, skipping planning, or overwriting each other's work.
+**A strict 5-phase execution contract, terse output schema, and cross-agent audit log for AI coding agents.**
 
-## The Problem
+[![Python 3.11+](https://img.shields.io/badge/python-3.11%2B-3776AB?logo=python&logoColor=white)](https://www.python.org/)
+[![Dependencies: Zero](https://img.shields.io/badge/dependencies-zero%20(stdlib%20only)-2ea44f)](#why-obedient-ai)
+[![Tests: 6 Passing](https://img.shields.io/badge/tests-6%20passing-2ea44f)](#testing--validation)
+[![Multi-Agent: Shared Log](https://img.shields.io/badge/multi--agent-.agents%2Fhistory.jsonl-8957e5)](#multi-agent-continuity--handoff-protocol)
 
-AI coding agents—especially when switching between Claude Code, Codex, Cursor, or Antigravity on the same repository—tend to:
-- Edit files outside what was asked
-- Read secrets (`.env`, `*.pem`, keys) into context
-- Jump straight into edits without mapping dependencies
-- Run dependent tasks concurrently or independent tasks sequentially
-- Waste tokens on ceremonial prose
-- Leave no structured handoff log for the next agent
+AI coding agents are powerful until they go rogue—editing unrequested files, reading `.env` secrets into context, racing dependent edits, burning tokens on prose, or clobbering work left by another agent. `obedient-ai` replaces polite prompt suggestions with a rigid state machine (`SKILL.md`), a zero-dependency multi-agent audit CLI (`agent-log.py`), and an optional tool-level `PreToolUse` guard (`scope-guard.py`).
 
-## The 5-Phase Contract
+[Quick Start](#quick-start) · [Works With](#works-with) · [5-Phase Contract](#the-5-phase-execution-contract) · [Multi-Agent Handoff](#multi-agent-continuity--handoff-protocol) · [Hard Enforcement](#hard-enforcement-pretooluse-hook) · [Testing](#testing--validation)
 
-Every task follows one strict state machine defined in [disciplined-agent/SKILL.md](disciplined-agent/SKILL.md):
+---
 
-1. **`SYNC`** — Read the last 5 entries of `.agents/history.jsonl` (latest-first), check `.agents/active-lock.json` for collisions, and inspect `git status --short`.
-2. **`DISCOVER`** — Read-only inspection. Zero writes. Stops immediately with `[STOP: AMBIGUITY]` (one question) if anything is unclear.
-3. **`LOCK`** — Declares exact `write_scope`, `untouched_guard`, and a task DAG labeled `parallel`, `sequential`, or `gated` before any write.
-4. **`EXECUTE`** — Executes within the locked boundary; triggers `[STOP: SCOPE_EXPANSION]` if an unscheduled file needs changes.
-5. **`AUDIT & LOG`** — Verifies actual modified files via `git status --short` / `git diff --stat`, appends one single-line JSON record to `.agents/history.jsonl`, releases the lock, and emits `[AUDIT]`.
+## Why `obedient-ai`
 
-## Repository Layout
+| Failure Mode | Typical AI Coding Agent | With `obedient-ai` |
+| :--- | :--- | :--- |
+| **Rogue edits** | Touches adjacent configs, lockfiles, or unrelated modules | Hard `write_scope` declared in `[LOCK]`; new files require `[STOP: SCOPE_EXPANSION]` |
+| **Secret leaks** | Reads `.env`, `*.pem`, or keys when searching | Forbidden by Global Invariant #1 and blocked by `scope-guard.py` |
+| **No planning** | Starts editing immediately on partial context | Read-only `DISCOVER` + mandatory `[LOCK]` DAG before any write |
+| **Bad sequencing** | Races dependent steps or serializes independent reads | Every task explicitly tagged `parallel`, `sequential`, or `gated` |
+| **Token bloat** | Verbose narration, apologies, and ceremonial summaries | Strict terse schemas (`[SYNC]`, `[LOCK]`, `[AUDIT]`) only |
+| **Cross-agent amnesia** | Next agent has no idea what Claude Code or Codex just did | Shared `.agents/history.jsonl` (latest-first) + `.agents/active-lock.json` |
+| **No accountability** | Self-reports changes from memory | `[AUDIT]` grounded in `git status --short`, `git diff --stat`, and `verify-scope` |
 
-```text
-.
-├── install.sh
-└── disciplined-agent/
-    ├── SKILL.md                   # Execution contract & output schemas
-    ├── scripts/
-    │   ├── agent-log.py           # Multi-agent sync, lock/unlock, append, verify-scope CLI
-    │   └── scope-guard.py         # PreToolUse hook blocking secrets & out-of-scope edits
-    └── tests/
-        └── test_disciplined_agent.py
-```
+- **Zero external dependencies:** Pure Python 3.11+ standard library and POSIX Bash (`install.sh`).
+- **Two-layer defense:** `SKILL.md` enforces the cognitive protocol across any LLM agent; `scope-guard.py` enforces secret blocks and write boundaries at the tool layer in Claude Code.
+- **Fast-path aware:** Trivial single-file edits (`<= 10` lines, zero ambiguity, non-destructive) can use `FAST-PATH` to skip the DAG while keeping `SYNC`, invariants, and `AUDIT & LOG`.
 
-## Quick Install
+---
 
-Install into a specific repository (`.agents/skills/disciplined-agent`) with the Claude Code `PreToolUse` hook:
+## Works With
+
+| Agent / Environment | Contract (`SKILL.md`) | Shared Log (`agent-log.py`) | Hard Guard (`scope-guard.py`) | Notes |
+| :--- | :---: | :---: | :---: | :--- |
+| **Claude Code** | Yes | Yes | Yes (`PreToolUse` hook) | Full cognitive + tool-layer enforcement via `.claude/settings.json` |
+| **OpenAI Codex CLI** | Yes | Yes | Optional (CLI check) | Reads `SKILL.md` and shares `.agents/history.jsonl` + active locks |
+| **Cursor / Windsurf** | Yes | Yes | — | Drop into `.agents/skills/` or rules; run `agent-log.py` in terminal |
+| **Antigravity / Gemini CLI** | Yes | Yes | — | Native `SKILL.md` + `verify-scope` audit workflow |
+
+---
+
+## Quick Start
+
+### 1. Install into a Specific Repository (Recommended)
+
+Installs the skill into `<repo>/.agents/skills/obedient-ai` and configures `<repo>/.claude/settings.json` with the `PreToolUse` hook:
 
 ```bash
-./install.sh --target /path/to/your/repo --with-hook
+git clone <your-repo-url>
+cd <repo-dir>
+./install.sh --target /path/to/your/project --with-hook
 ```
 
-Or install globally for Claude Code (`~/.claude/skills/disciplined-agent`):
+### 2. Install Globally for Claude Code
+
+Installs into `~/.claude/skills/obedient-ai` and wires `~/.claude/settings.json`:
 
 ```bash
 ./install.sh --global --with-hook
 ```
 
-## CLI & Hook Usage
-
-### Multi-Agent Log (`agent-log.py`)
+### 3. Install Without the Hook (Prompt Contract + CLI Only)
 
 ```bash
-# Read latest 5 handoff entries (newest first) + active lock + git status
-python3 disciplined-agent/scripts/agent-log.py sync --limit 5
-
-# Acquire / release write-scope lock (prevents multi-agent file collisions)
-python3 disciplined-agent/scripts/agent-log.py lock --agent claude-code --files src/app.py
-python3 disciplined-agent/scripts/agent-log.py unlock
-
-# Append verified audit entry (auto-releases matching agent lock)
-python3 disciplined-agent/scripts/agent-log.py append \
-  --agent codex \
-  --status DONE \
-  --scope src/app.py \
-  --touched src/app.py \
-  --summary "Added input validation" \
-  --handoff "Run integration tests"
-
-# Check git working tree against locked scope
-python3 disciplined-agent/scripts/agent-log.py verify-scope --scope src/app.py
+./install.sh --target /path/to/your/project
 ```
 
-### Hard Tool-Layer Enforcement (`scope-guard.py`)
+`install.sh` is idempotent—re-running it updates the skill files without duplicating the hook entry in `settings.json`.
 
-`scope-guard.py` is a `PreToolUse` hook for Claude Code (`.claude/settings.json`) that blocks:
-- Reading, editing, or shell-referencing `.env*`, `*.pem`, `*.key`, `*.p12`, `*.pfx`, `*credentials*`, `*secret*`, or `.ssh/`
-- Writing or editing any file outside `write_scope` when `.agents/active-lock.json` exists (always allowing `.agents/history.jsonl` and `.agents/active-lock.json`)
+---
 
-## Running Tests
+## Repository Anatomy
 
-Requires Python 3.11+ (zero external packages):
+```text
+.
+├── .gitignore
+├── install.sh                               # Idempotent repo or global installer
+├── README.md
+└── obedient-ai/
+    ├── SKILL.md                             # 5-phase contract, invariants, and output schemas
+    ├── scripts/
+    │   ├── agent-log.py                     # Multi-agent sync, lock/unlock, append, verify-scope CLI
+    │   └── scope-guard.py                   # Claude Code PreToolUse hook (secrets + write_scope)
+    └── tests/
+        └── test_disciplined_agent.py        # 6 stdlib unittest cases
+```
+
+---
+
+## The 5-Phase Execution Contract
+
+Every non-trivial task moves through five strict phases in order. If a phase encounters ambiguity, a destructive gate, or a missing file in `write_scope`, execution halts immediately.
+
+```mermaid
+flowchart LR
+    S["0. SYNC<br/>Read last 5 log entries<br/>Check active-lock & git status"] --> D["1. DISCOVER<br/>Read-only inspection<br/>Stop on ambiguity"]
+    D --> L["2. LOCK<br/>Declare write_scope & DAG<br/>(parallel / sequential / gated)"]
+    L -->|gates: none| E["3. EXECUTE<br/>Bounded edits<br/>Stop on scope expansion"]
+    L -->|gated task| G["Wait for User Approval"]
+    G --> E
+    E --> A["4. AUDIT & LOG<br/>git diff / verify-scope<br/>Append .agents/history.jsonl"]
+```
+
+### Phase Breakdown & Output Schemas
+
+#### Phase 0: `SYNC` (Multi-Agent Memory)
+Reads the last 5 lines of `.agents/history.jsonl` in reverse chronological order (newest first), checks `.agents/active-lock.json` for colliding locks held by other agents, and checks `git status --short`.
+
+```text
+[SYNC]
+repo_dirty: no (0 files)
+last_agent: claude-code | 2026-12-06T07:30:36Z | DONE
+active_handoff: Run integration tests after auth refactor
+```
+
+#### Phase 1: `DISCOVER` (Read-Only)
+Inspects target files, symbols, callers, and tests with zero writes. If anything has multiple valid interpretations, it halts immediately with **one** question:
+
+```text
+[STOP: AMBIGUITY]
+question: Should expired tokens return HTTP 401 or redirect to /login?
+impact: Determines response handling in src/auth/middleware.py and test assertions.
+```
+
+#### Phase 2: `LOCK` (Plan & Boundary)
+Before any write tool call, declares the exact `write_scope`, `untouched_guard`, and task dependency graph (`dag`):
+
+| Label | Meaning | Execution Rule |
+| :--- | :--- | :--- |
+| `parallel` | Independent tasks with no shared write targets or data deps | Run concurrently |
+| `sequential` | Depends on output or edits from an earlier task | Run strictly in order |
+| `gated` | Destructive (`rm`, `DROP`, `reset --hard`, force-push) or external side-effect | **STOP** and require user approval |
+
+```text
+[LOCK]
+mode: STANDARD
+write_scope:
+  - src/auth/middleware.py
+  - tests/test_auth.py
+untouched_guard: .env*, package.json, src/billing/
+dag:
+  - T1 [sequential]: Add expiry check to validate_token() (deps: none)
+  - T2 [sequential]: Add unit test for expired token handling (deps: T1)
+  - T3 [sequential]: Run pytest tests/test_auth.py (deps: T2)
+gates: none
+```
+
+#### Phase 3: `EXECUTE` (Bounded)
+Executes the DAG strictly inside `LOCK.write_scope`. If an unscheduled file needs editing, it halts instead of silently expanding scope:
+
+```text
+[STOP: SCOPE_EXPANSION]
+requested_file: src/auth/errors.py
+reason: TokenExpiredError class is missing and must be exported for middleware.py.
+```
+
+#### Phase 4: `AUDIT & LOG` (Ground-Truth Accountability)
+Verifies actual repository state using `git status --short`, `git diff --stat`, and `agent-log.py verify-scope` (never self-reporting from memory), appends one atomic JSON line to `.agents/history.jsonl`, releases `.agents/active-lock.json`, and emits:
+
+```text
+[AUDIT]
+status: DONE
+planned_vs_done:
+  - T1: DONE
+  - T2: DONE
+  - T3: DONE
+files_touched (observed): src/auth/middleware.py, tests/test_auth.py
+untouched_verified: src/billing/ untouched; working tree matches locked scope
+verification: pytest tests/test_auth.py -> 12 passed
+log_appended: .agents/history.jsonl
+handoff: none
+```
+
+---
+
+## Multi-Agent Continuity & Handoff Protocol
+
+When multiple AI tools work on the same codebase, `.agents/history.jsonl` acts as an append-only, chronological ledger using `fcntl.flock` atomic appends.
+
+### Log Entry Schema (`.agents/history.jsonl`)
+
+```json
+{"ts":"2026-12-06T07:34:08Z","agent":"claude-code","branch":"main","commit":"0b48b55","status":"DONE","scope_locked":["src/app.py"],"files_touched":["src/app.py"],"summary":"Added input validation","handoff":"codex: add edge-case tests"}
+```
+
+Supported `agent` values: `claude-code`, `codex`, `cursor`, `antigravity`, `gemini`, `other`.
+Supported `status` values: `DONE`, `PARTIAL`, `BLOCKED`.
+
+### `agent-log.py` CLI Reference
+
+| Command | Purpose | Example |
+| :--- | :--- | :--- |
+| `sync` | Show latest-first log entries, active lock, and git status | `python3 obedient-ai/scripts/agent-log.py sync --limit 5` |
+| `lock` | Acquire `.agents/active-lock.json` (fails exit `2` on collision) | `python3 obedient-ai/scripts/agent-log.py lock --agent claude-code --files src/app.py` |
+| `unlock` | Manually release `.agents/active-lock.json` | `python3 obedient-ai/scripts/agent-log.py unlock` |
+| `append` | Validate & append JSONL record + auto-release matching agent lock | `python3 obedient-ai/scripts/agent-log.py append --agent codex --status DONE --scope src/app.py --touched src/app.py --summary "..." --handoff "..."` |
+| `verify-scope` | Check `git status --short` against locked files (fails exit `2` on drift) | `python3 obedient-ai/scripts/agent-log.py verify-scope --scope src/app.py` |
+
+---
+
+## Hard Enforcement (`PreToolUse` Hook)
+
+Prompt rules alone are soft enforcement. Wiring [`obedient-ai/scripts/scope-guard.py`](obedient-ai/scripts/scope-guard.py) into `.claude/settings.json` adds structural tool-layer blocking (exiting with status `2` per the Claude Code hook spec):
+
+```json
+{
+  "hooks": {
+    "PreToolUse": [
+      {
+        "matcher": "Read|Write|Edit|MultiEdit|Bash",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3 .agents/skills/obedient-ai/scripts/scope-guard.py"
+          }
+        ]
+      }
+    ]
+  }
+}
+```
+
+**What `scope-guard.py` enforces:**
+- **Secret Protection:** Blocks `Read`, `Write`, `Edit`, `MultiEdit`, `Grep`, `Glob`, and `Bash` tokens referencing `.env*`, `*.pem`, `*.key`, `*.p12`, `*.pfx`, `*credentials*`, `*secret*`, or `.ssh/`.
+- **Active Scope Lock:** When `.agents/active-lock.json` exists, blocks file writes/edits outside `write_scope` (always permitting `.agents/history.jsonl` and `.agents/active-lock.json`).
+
+> **Scope Boundary Note:** `scope-guard.py` blocks file-edit tools (`Write`/`Edit`/`MultiEdit`) and secret path tokens in shell commands, but does not parse arbitrary shell output redirections (e.g., `echo x > outside.txt`). Run `agent-log.py verify-scope` during `AUDIT & LOG` to catch any shell-written drift via `git status`.
+
+---
+
+## Testing & Validation
+
+Run the full unit test suite (Python 3.11+, zero external dependencies):
 
 ```bash
-python3 -m unittest discover -s disciplined-agent/tests -v
+python3 -m unittest discover -s obedient-ai/tests -v
 ```
+
+Covered in [`obedient-ai/tests/test_disciplined_agent.py`](obedient-ai/tests/test_disciplined_agent.py):
+1. `test_append_and_sync_latest_first` — Verifies reverse-chronological ordering across multiple agents.
+2. `test_lock_collision_and_auto_unlock` — Verifies cross-agent `LOCK_COLLISION` rejection and automatic lock release on `append`.
+3. `test_verify_scope_git_repo` — Verifies in-scope passes and out-of-scope `SCOPE_VIOLATION` detection in git repos.
+4. `test_blocks_secret_read_and_bash` — Verifies `PreToolUse` blocking on `.env.local` reads and `*.pem` shell references.
+5. `test_enforces_active_lock_write_scope` — Verifies active-lock enforcement allowing locked paths + `.agents/history.jsonl` while blocking unscheduled files.
+6. `test_install_target_with_hook_is_idempotent` — Verifies `install.sh --target ... --with-hook` installs cleanly and doesn't duplicate hook entries on re-run.
