@@ -39,7 +39,7 @@
 | Burns tokens on prose; Codex starts blind on handoff | Emits terse `[AUDIT]` + appends 1 JSONL handoff line (`~208 B`) to `.agents/history.jsonl` for Codex |
 
 <p align="center">
-  <img src="assets/demo.svg" alt="obedient-ai terminal workflow showing SYNC, LOCK, PreToolUse secret block, and AUDIT" width="100%" />
+  <img src="assets/demo.gif" alt="obedient-ai animated terminal workflow showing SYNC, LOCK, PreToolUse secret block, and AUDIT" width="100%" />
 </p>
 
 ---
