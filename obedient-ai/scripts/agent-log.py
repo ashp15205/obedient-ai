@@ -10,21 +10,25 @@ import subprocess
 import sys
 from datetime import datetime, timezone
 from pathlib import Path
+from typing import IO, Any
 
+_fcntl: Any
 try:
     import fcntl
 
-    def _flock(fh) -> None:
-        fcntl.flock(fh.fileno(), fcntl.LOCK_EX)
-
-    def _funlock(fh) -> None:
-        fcntl.flock(fh.fileno(), fcntl.LOCK_UN)
+    _fcntl = fcntl
 except ImportError:
-    def _flock(fh) -> None:
-        return None
+    _fcntl = None
 
-    def _funlock(fh) -> None:
-        return None
+
+def _flock(fh: IO[str]) -> None:
+    if _fcntl is not None:
+        _fcntl.flock(fh.fileno(), _fcntl.LOCK_EX)
+
+
+def _funlock(fh: IO[str]) -> None:
+    if _fcntl is not None:
+        _fcntl.flock(fh.fileno(), _fcntl.LOCK_UN)
 
 VALID_AGENTS = {"claude-code", "codex", "cursor", "antigravity", "gemini", "other"}
 VALID_STATUSES = {"DONE", "PARTIAL", "BLOCKED"}
@@ -84,7 +88,7 @@ def cmd_sync(args: argparse.Namespace) -> int:
     lock_path = repo / LOCK_REL
     is_git, branch, sha, status_lines = git_metadata(repo)
 
-    entries: list[dict] = []
+    entries: list[dict[str, Any]] = []
     if log_path.exists() and args.limit > 0:
         raw_lines = [ln for ln in log_path.read_text(encoding="utf-8").splitlines() if ln.strip()]
         for ln in reversed(raw_lines[-args.limit:]):
@@ -278,7 +282,8 @@ def build_parser() -> argparse.ArgumentParser:
 def main() -> int:
     parser = build_parser()
     args = parser.parse_args()
-    return args.func(args)
+    func = args.func
+    return int(func(args))
 
 
 if __name__ == "__main__":

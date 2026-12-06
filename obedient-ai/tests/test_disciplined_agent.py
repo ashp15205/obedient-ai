@@ -8,6 +8,7 @@ import json
 import subprocess
 import sys
 import tempfile
+import types
 import unittest
 from pathlib import Path
 
@@ -16,7 +17,7 @@ AGENT_LOG_SCRIPT = SCRIPTS_DIR / "agent-log.py"
 SCOPE_GUARD_SCRIPT = SCRIPTS_DIR / "scope-guard.py"
 
 
-def load_module(name: str, path: Path):
+def load_module(name: str, path: Path) -> types.ModuleType:
     spec = importlib.util.spec_from_file_location(name, path)
     assert spec and spec.loader
     mod = importlib.util.module_from_spec(spec)

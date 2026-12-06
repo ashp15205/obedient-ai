@@ -8,6 +8,7 @@ import re
 import shlex
 import sys
 from pathlib import Path
+from typing import Any
 
 SECRET_PATTERNS = (
     re.compile(r"(^|[\\/])\.env($|\.)", re.IGNORECASE),
@@ -41,7 +42,7 @@ def normalize_rel(cwd: Path, raw_path: str) -> str:
     return s.lstrip("/")
 
 
-def extract_path(tool_input: dict) -> str:
+def extract_path(tool_input: dict[str, Any]) -> str:
     """Extract target path from common tool payload keys."""
     for key in ("file_path", "path", "Path", "target_file"):
         val = tool_input.get(key)
@@ -50,7 +51,7 @@ def extract_path(tool_input: dict) -> str:
     return ""
 
 
-def check_payload(payload: dict) -> tuple[bool, str]:
+def check_payload(payload: dict[str, Any]) -> tuple[bool, str]:
     """Return (allowed, block_reason) for a PreToolUse hook JSON payload."""
     tool_name = payload.get("tool_name", "")
     tool_input = payload.get("tool_input") or {}
